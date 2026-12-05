@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>LËŒÑÎX</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080808;color:white;
+ font-family:Arial,sans-serif;padding-bottom:80px
+}
+header{
+ padding:25px 18px;background:#111;
+ border-bottom:1px solid #c6a34b
+}
+.logo{font-size:30px;font-weight:900;color:#dfbd65}
+.tag{font-size:10px;letter-spacing:3px;color:#aaa}
+main{padding:16px;max-width:750px;margin:auto}
+h2{color:#dfbd65;font-size:18px}
+.card{
+ background:#171717;border:1px solid #38301e;
+ border-radius:13px;padding:15px;margin-bottom:12px
+}
+.stats{
+ display:grid;grid-template-columns:1fr 1fr;gap:10px
+}
+.stat strong{display:block;font-size:25px;color:#dfbd65}
+.stat small{color:#aaa}
+button{
+ background:#d6b45b;color:#111;border:0;
+ border-radius:8px;padding:11px;font-weight:bold
+}
+.secondary{background:#292929;color:#e5c875}
+.danger{background:#492020;color:white}
+input,select{
+ width:100%;padding:12px;margin:7px 0 13px;
+ background:#090909;color:white;border:1px solid #51452b;
+ border-radius:8px
+}
+label{font-size:12px;color:#aaa}
+nav{
+ position:fixed;bottom:0;left:0;right:0;
+ display:flex;background:#111;border-top:1px solid #40351d
+}
+nav button{
+ flex:1;background:transparent;color:#aaa;
+ border-radius:0;padding:15px 3px;font-size:12px
+}
+nav button.active{color:#e6c66f}
+.page{display:none}.page.active{display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.green{background:#20c477}
+.red{background:#ed4b4b}
+.white{background:white}
+table{width:100%;text-align:left;border-collapse:collapse;font-size:13px}
+td,th{padding:11px 5px;border-bottom:1px solid #333}
+th{color:#dfbd65}
+.small{font-size:11px;color:#aaa}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">LËŒÑÎX</div>
+ <div class="tag">TRACK. ANALYSE. RANK.</div>
+</header>
+
+<main>
+
+<section id="home" class="page active">
+ <h2>LEAGUE OVERVIEW</h2>
+ <div class="stats" id="stats"></div>
+
+ <h2>LEAGUE TABLE</h2>
+ <div class="card">
+ <table>
+ <thead><tr><th>#</th><th>Tipster</th><th>W/L</th><th>Accuracy</th></tr></thead>
+ <tbody id="ranking"></tbody>
+ </table>
+ </div>
+ <button onclick="share()">SHARE LEAGUE REPORT ↗</button>
+</section>
+
+<section id="tipsters" class="page">
+ <div class="row">
+ <h2>TIPSTER PROFILES</h2>
+ <button onclick="addTipster()">+ ADD</button>
+ </div>
+ <div id="profiles"></div>
+</section>
+
+<section id="predictions" class="page">
+ <div class="row">
+ <h2>PREDICTION RECORDS</h2>
+ <button onclick="addPrediction()">+ ADD</button>
+ </div>
+ <div id="records"></div>
+</section>
+
+<section id="settings" class="page">
+ <h2>SETTINGS</h2>
+ <div class="card">
+ <h3>Data management</h3>
+ <button onclick="backup()">EXPORT BACKUP</button>
+ <br><br>
+ <input type="file" id="restoreFile" accept=".json">
+ <button onclick="restore()">RESTORE BACKUP</button>
+ </div>
+ <div class="card">
+ <h3>Danger zone</h3>
+ <button class="danger" onclick="resetData()">DELETE ALL DATA</button>
+ </div>
+</section>
+
+</main>
+
+<nav>
+ <button class="active" onclick="show('home',this)">⌂<br>Home</button>
+ <button onclick="show('tipsters',this)">♙<br>Tipsters</button>
+ <button onclick="show('predictions',this)">◉<br>Records</button>
+ <button onclick="show('settings',this)">⚙<br>Settings</button>
+</nav>
+
+<script>
+let data=JSON.parse(localStorage.getItem('leonix'))||{
+ tipsters:[],predictions:[]
+};
+
+function save(){
+ localStorage.setItem('leonix',JSON.stringify(data));
+ render();
+}
+
+function show(id,btn){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+ btn.classList.add('active');
+ render();
+}
+
+function stats(id){
+ let p=data.predictions.filter(x=>x.tipster===id);
+ let w=p.filter(x=>x.result==='Won').length;
+ let l=p.filter(x=>x.result==='Lost').length;
+ let n=w+l;
+ return {w,l,p:p.length,rate:n?w/n*100:0};
+}
+
+function render(){
+ let w=data.predictions.filter(x=>x.result==='Won').length;
+ let l=data.predictions.filter(x=>x.result==='Lost').length;
+ let p=data.predictions.filter(x=>x.result==='Pending').length;
+ let total=w+l;
+
+ document.getElementById('stats').innerHTML=[
+ ['TIPSTERS',data.tipsters.length],
+ ['PREDICTIONS',data.predictions.length],
+ ['WON',w],['LOST',l],
+ ['PENDING',p],
+ ['ACCURACY',total?(w/total*100).toFixed(1)+'%':'0%']
+ ].map(x=>`<div class="card stat"><small>${x[0]}</small><strong>${x[1]}</strong></div>`).join('');
+
+ let sorted=[...data.tipsters].sort((a,b)=>stats(b.id).rate-stats(a.id).rate);
+
+ document.getElementById('ranking').innerHTML=sorted.map((t,i)=>{
+ let s=stats(t.id);
+ return `<tr><td>${i+1}</td><td>${t.name}</td><td>${s.w}/${s.l}</td><td>${s.rate.toFixed(1)}%</td></tr>`;
+ }).join('');
+
+ document.getElementById('profiles').innerHTML=data.tipsters.map(t=>{
+ let s=stats(t.id);
+ return `<div class="card">
+ <h3>${t.name}</h3>
+ <p class="small">${t.handle||''}</p>
+ <p>Won: 🟢 ${s.w} &nbsp; Lost: 🔴 ${s.l}</p>
+ <p>Accuracy: <b style="color:#dfbd65">${s.rate.toFixed(1)}%</b></p>
+ <button class="secondary" onclick="editTipster('${t.id}')">EDIT</button>
+ <button class="danger" onclick="deleteTipster('${t.id}')">REMOVE</button>
+ </div>`;
+ }).join('');
+
+ document.getElementById('records').innerHTML=data.predictions.map(x=>{
+ let color=x.result==='Won'?'green':x.result==='Lost'?'red':'white';
+ let t=data.tipsters.find(t=>t.id===x.tipster);
+ return `<div class="card">
+ <div class="row">
+ <b>${x.match}</b>
+ <span class="dot ${color}"></span>
+ </div>
+ <p class="small">${t?t.name:'Unknown'} · ${x.date}</p>
+ <p>${x.pick}</p>
+ <p>${x.result}</p>
+ <button class="secondary" onclick="changeResult('${x.id}')">CHANGE RESULT</button>
+ <button class="danger" onclick="deletePrediction('${x.id}')">DELETE</button>
+ </div>`;
+ }).join('');
+}
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2)}
+
+function addTipster(){
+ let name=prompt('Tipster name:');
+ if(!name||!name.trim())return;
+ let handle=prompt('Username (optional):')||'';
+ data.tipsters.push({id:uid(),name:name.trim(),handle});
+ save();
+}
+
+function editTipster(id){
+ let t=data.tipsters.find(x=>x.id===id);
+ let name=prompt('Edit tipster name:',t.name);
+ if(name&&name.trim())t.name=name.trim();
+ save();
+}
+
+function deleteTipster(id){
+ if(!confirm('Remove this tipster and their records?'))return;
+ data.tipsters=data.tipsters.filter(x=>x.id!==id);
+ data.predictions=data.predictions.filter(x=>x.tipster!==id);
+ save();
+}
+
+function addPrediction(){
+ if(!data.tipsters.length){alert('Add a tipster first');return}
+ let tid=prompt('Enter tipster number:\\n'+data.tipsters.map((t,i)=>`${i+1}. ${t.name}`).join('\\n'));
+ if(!tid||!data.tipsters[Number(tid)-1])return;
+ let match=prompt('Match or event:');
+ if(!match)return;
+ let pick=prompt('Prediction:')||'';
+ data.predictions.push({
+ id:uid(),
+ tipster:data.tipsters[Number(tid)-1].id,
+ match,pick,
+ date:new Date().toISOString().slice(0,10),
+ result:'Pending'
+ });
+ save();
+}
+
+function changeResult(id){
+ let x=data.predictions.find(x=>x.id===id);
+ let result=prompt('Enter Won, Lost or Pending:',x.result);
+ if(['Won','Lost','Pending'].includes(result)){
+ x.result=result;save();
+ }
+}
+
+function deletePrediction(id){
+ if(confirm('Delete this record?')){
+ data.predictions=data.predictions.filter(x=>x.id!==id);
+ save();
+ }
+}
+
+function share(){
+ let w=data.predictions.filter(x=>x.result==='Won').length;
+ let l=data.predictions.filter(x=>x.result==='Lost').length;
+ let n=w+l;
+ let text=`🏆 LËŒÑÎX LEAGUE
+
+Predictions: ${data.predictions.length}
+🟢 Won: ${w}
+🔴 Lost: ${l}
+⚪ Pending: ${data.predictions.length-n}
+Accuracy: ${n?(w/n*100).toFixed(1):0}%
+
+TRACK. ANALYSE. RANK.`;
+ location.href='https://wa.me/?text='+encodeURIComponent(text);
+}
+
+function backup(){
+ let a=document.createElement('a');
+ let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ a.href=URL.createObjectURL(blob);
+ a.download='LEONIX-backup.json';
+ a.click();
+ URL.revokeObjectURL(a.href);
+}
+
+function restore(){
+ let file=document.getElementById('restoreFile').files[0];
+ if(!file)return alert('Select a backup file first');
+ let r=new FileReader();
+ r.onload=()=>{
+ try{
+ let d=JSON.parse(r.result);
+ if(!Array.isArray(d.tipsters)||!Array.isArray(d.predictions))throw Error();
+ if(confirm('Replace current records with this backup?')){
+ data=d;save();alert('Backup restored');
+ }
+ }catch(e){alert('Invalid backup file')}
+ };
+ r.readAsText(file);
+}
+
+function resetData(){
+ if(confirm('Delete all LËŒÑÎX data?')){
+ data={tipsters:[],predictions:[]};save();
+ }
+}
+
+render();
+</script>
+</body>
+</html>
